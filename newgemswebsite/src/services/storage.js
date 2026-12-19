@@ -58,7 +58,8 @@ export const normalizeSchoolData = (parsed) => {
   if (!parsed || typeof parsed !== 'object') {
     return DEFAULT_SCHOOL_DATA;
   }
-  const normalized = { ...parsed };
+  // Legacy plaintext login credentials are not used or exported.
+  const { adminAuth: _legacyCredentials, ...normalized } = parsed;
   if (normalized?.settings?.tagline && normalized.settings.tagline.includes('Sramayeva')) {
     normalized.settings = {
       ...normalized.settings,
@@ -85,7 +86,6 @@ export const normalizeSchoolData = (parsed) => {
     about: { ...DEFAULT_SCHOOL_DATA.about, ...(normalized.about || {}) },
     academics: { ...DEFAULT_SCHOOL_DATA.academics, ...(normalized.academics || {}) },
     admissions: { ...DEFAULT_SCHOOL_DATA.admissions, ...(normalized.admissions || {}) },
-    adminAuth: { ...DEFAULT_SCHOOL_DATA.adminAuth, ...(normalized.adminAuth || {}) },
   };
 };
 
@@ -161,6 +161,12 @@ export const loadSchoolData = () => {
       return DEFAULT_SCHOOL_DATA;
     }
     const parsed = JSON.parse(saved);
+    if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'adminAuth')) {
+      // Remove only the obsolete credential field; preserve all website edits.
+      const { adminAuth: _legacyCredentials, ...remaining } = parsed;
+      try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(remaining)); } catch { /* preserve available data */ }
+      return normalizeSchoolData(remaining);
+    }
     return normalizeSchoolData(parsed);
   } catch (err) {
     console.warn('Error reading from localStorage, using defaults:', err);

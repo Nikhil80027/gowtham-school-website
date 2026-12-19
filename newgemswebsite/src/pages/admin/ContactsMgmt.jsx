@@ -198,9 +198,11 @@ export const ContactsMgmt = () => {
               <span className="text-slate-500">Status:</span>
               <select
                 value={selectedMessage.status}
-                onChange={(e) => {
-                  updateContactStatus(selectedMessage.id, e.target.value);
-                  setSelectedMessage((prev) => ({ ...prev, status: e.target.value }));
+                onChange={async (e) => {
+                  const status = e.target.value;
+                  if (await updateContactStatus(selectedMessage.id, status)) {
+                    setSelectedMessage((prev) => prev ? { ...prev, status } : prev);
+                  }
                 }}
                 className="text-xs font-bold py-1 px-3 rounded-lg border border-slate-200"
               >

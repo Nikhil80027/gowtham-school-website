@@ -1,740 +1,296 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useAdminAuth } from '../hooks/useAdminAuth';
+import { MAX_ACHIEVERS_POSTERS } from '../services/storage';
 import {
-  loadSchoolData,
-  saveSchoolData,
-  resetSchoolData,
-  saveImageToDB,
-  getImageFromDB,
-  deleteImageFromDB,
-  fileToDataUrl,
-  exportFullBackup,
-  importFullBackup,
-  MAX_ACHIEVERS_POSTERS,
-} from '../services/storage';
+  defaultPublicData, newId, readCloudSchool, updateCloudSection,
+  createCloudNews, updateCloudNews, deleteCloudNews,
+  setInboxStatus, deleteInboxRecord, uploadCloudImage, removeCloudImage,
+  selectContent, exportCloudBackup, restoreCloudBackup, replaceCloudContent, submitCloudEnquiry,
+} from '../services/cloudSchool';
 
 const SchoolContext = createContext(null);
+const POSTER_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const POSTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
-const ALLOWED_POSTER_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const ALLOWED_POSTER_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+export const isValidPosterFile = file => Boolean(file?.name &&
+  POSTER_TYPES.includes(file.type?.toLowerCase()) &&
+  POSTER_EXTENSIONS.includes(file.name.split('.').pop()?.toLowerCase()) &&
+  file.size > 0 && file.size <= 10 * 1024 * 1024);
 
-export const isValidPosterFile = (file) => {
-  if (!file || !file.name) return false;
-  const ext = file.name.split('.').pop()?.toLowerCase() || '';
-  const typeOk = file.type ? ALLOWED_POSTER_TYPES.includes(file.type.toLowerCase()) : false;
-  const extOk = ALLOWED_POSTER_EXTS.includes(ext);
-  return typeOk && extOk;
-};
+function reindex(list) { return list.map((item, index) => ({ ...item, order: index + 1 })); }
+function reorderById(current, ordered) {
+  const map = new Map(current.map(item => [item.id, item]));
+  if (ordered.length !== current.length || new Set(ordered.map(x => x.id)).size !== current.length ||
+      ordered.some(item => !map.has(item.id))) {
+    throw new Error('The records changed. Refresh the dashboard before reordering.');
+  }
+  return ordered.map(item => map.get(item.id));
+}
 
 export const SchoolProvider = ({ children }) => {
-  const [data, setData] = useState(() => loadSchoolData());
-  const [posterImageUrls, setPosterImageUrls] = useState({});
-  const fetchedPosterIdsRef = useRef(new Set());
-  const toastTimerRef = useRef(null);
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
-    return sessionStorage.getItem('GEMS_ADMIN_AUTH') === 'true';
-  });
-
+  const [data, setData] = useState(defaultPublicData);
+  const dataRef = useRef(data);
+  const revisions = useRef({});
+  const [cloudStatus, setCloudStatus] = useState('loading');
+  const [cloudError, setCloudError] = useState('');
+  const [adminCloudReady, setAdminCloudReady] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const cloudStatusRef = useRef('loading');
+  const adminRef = useRef(false);
+  const pendingWrites = useRef(Promise.resolve());
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
+  const toastTimer = useRef(null);
 
   const showToast = (message, type = 'success') => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
+    clearTimeout(toastTimer.current);
     setToast({ show: true, message, type });
-    toastTimerRef.current = setTimeout(() => {
-      setToast({ show: false, message: '', type: 'info' });
-    }, 4000);
+    toastTimer.current = setTimeout(() => setToast({ show: false, message: '', type: 'info' }), 4000);
   };
 
-  // Load any poster images stored in IndexedDB by imageId
+  const auth = useAdminAuth(showToast);
+  const { isAdminAuthenticated } = auth;
+  adminRef.current = isAdminAuthenticated;
+
+  const setCurrentData = next => {
+    dataRef.current = typeof next === 'function' ? next(dataRef.current) : next;
+    setData(dataRef.current);
+  };
+  const updateCloudStatus = (status, message = '') => {
+    cloudStatusRef.current = status;
+    setCloudStatus(status);
+    setCloudError(message);
+  };
+
+  // A browser reload always reads the shared database. Private inboxes are
+  // fetched only after the Supabase account's administrator role is verified.
   useEffect(() => {
-    let cancelled = false;
-    const posters = data.achieversPosters || [];
-    const idsToFetch = posters
-      .map((p) => p.imageId)
-      .filter((id) => id && !fetchedPosterIdsRef.current.has(id));
-
-    if (idsToFetch.length === 0) {
-      return;
+    let active = true;
+    updateCloudStatus('loading');
+    setAdminCloudReady(false);
+    if (!isAdminAuthenticated) {
+      setCurrentData(previous => ({
+        ...previous,
+        admissionEnquiries: [],
+        contactMessages: [],
+        newsAndEvents: (previous.newsAndEvents || []).filter(item => item.status === 'published'),
+      }));
     }
-
-    idsToFetch.forEach((id) => fetchedPosterIdsRef.current.add(id));
-
+    // Avoid rendering editable admin forms with stale public/default values.
     (async () => {
-      const entries = await Promise.all(
-        idsToFetch.map(async (id) => {
-          const url = await getImageFromDB(id);
-          return [id, url];
-        })
-      );
-      if (cancelled) return;
-      setPosterImageUrls((prev) => {
-        const next = { ...prev };
-        for (const [id, url] of entries) {
-          if (url) next[id] = url;
-        }
-        return next;
-      });
+      try {
+        const snapshot = await readCloudSchool(isAdminAuthenticated);
+        if (!active) return;
+        revisions.current = snapshot.revisions;
+        setCurrentData(snapshot.data);
+        updateCloudStatus('ready');
+        setAdminCloudReady(isAdminAuthenticated);
+      } catch (error) {
+        if (!active) return;
+        updateCloudStatus('error', error.message || 'Unable to load website content.');
+      }
     })();
+    return () => { active = false; };
+  }, [isAdminAuthenticated, refreshKey]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [data.achieversPosters]);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // Resolved list of posters (sorted by order) with image URLs populated
-  const achieversPosters = useMemo(() => {
-    const raw = Array.isArray(data.achieversPosters) ? data.achieversPosters : [];
-    return [...raw]
-      .sort((a, b) => (a.order || 0) - (b.order || 0))
-      .slice(0, MAX_ACHIEVERS_POSTERS)
-      .map((poster, idx) => ({
-        ...poster,
-        order: idx + 1,
-        image: poster.imageId ? (posterImageUrls[poster.imageId] || poster.image || '') : (poster.image || ''),
-      }));
-  }, [data.achieversPosters, posterImageUrls]);
+  const requireAdmin = () => {
+    if (!adminRef.current || cloudStatusRef.current !== 'ready') {
+      throw new Error('Please sign in as an authorized administrator and wait for the cloud data to load.');
+    }
+  };
+  const refreshCloud = () => setRefreshKey(key => key + 1);
 
-  // Helper to persist updated data
-  const updateDataAndSave = (updater) => {
-    setData((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      const res = saveSchoolData(next);
-      if (!res.success) {
-        console.error(res.error);
-        showToast('Could not save changes. Please remove unused large files and try again.', 'error');
-        return prev;
-      }
-      return next;
+  // Serial writes in one browser, with database revision checks across browsers.
+  // Never show a success message or update the visible data before the server
+  // confirms that the write succeeded.
+  const write = (job, message) => {
+    const next = pendingWrites.current.then(async () => {
+      requireAdmin();
+      await job();
+      if (message) showToast(message);
+      return true;
     });
-  };
-
-  // Admin Auth
-  const adminLogin = (username, password) => {
-    const auth = data.adminAuth || { username: 'admin', password: 'admin' };
-    if (username.trim() === auth.username && password === auth.password) {
-      sessionStorage.setItem('GEMS_ADMIN_AUTH', 'true');
-      setIsAdminAuthenticated(true);
-      showToast('Welcome to the Admin Portal!', 'success');
-      return { success: true };
-    }
-    return { success: false, error: 'Invalid username or password.' };
-  };
-
-  const adminLogout = () => {
-    sessionStorage.removeItem('GEMS_ADMIN_AUTH');
-    setIsAdminAuthenticated(false);
-    showToast('Logged out successfully.', 'info');
-  };
-
-  const updateAdminCredentials = (username, newPassword) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      adminAuth: {
-        username: username || prev.adminAuth.username,
-        password: newPassword,
-      },
-    }));
-    showToast('Admin credentials updated.', 'success');
-  };
-
-  // Settings
-  const updateSettings = (settingsData) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, ...settingsData },
-    }));
-    showToast('School settings saved successfully.');
-  };
-
-  // Homepage
-  const updateHomepage = (homepageData) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      homepage: { ...prev.homepage, ...homepageData },
-    }));
-    showToast('Homepage content updated successfully.');
-  };
-
-  // Leadership Messages
-  const updateLeadership = (leadershipData) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      leadership: { ...prev.leadership, ...leadershipData },
-    }));
-    showToast('Leadership messages updated successfully.');
-  };
-
-  // About School
-  const updateAbout = (aboutData) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      about: { ...prev.about, ...aboutData },
-    }));
-    showToast('About school details updated.');
-  };
-
-  // Academics
-  const updateAcademics = (academicsData) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      academics: { ...prev.academics, ...academicsData },
-    }));
-    showToast('Academic information updated.');
-  };
-
-  // Facilities CRUD
-  const addFacility = (facility) => {
-    const newFacility = { ...facility, id: `fac-${Date.now()}` };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      facilities: [...(prev.facilities || []), newFacility],
-    }));
-    showToast('New facility added.');
-  };
-
-  const updateFacility = (id, updated) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      facilities: prev.facilities.map((f) => (f.id === id ? { ...f, ...updated } : f)),
-    }));
-    showToast('Facility updated.');
-  };
-
-  const deleteFacility = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      facilities: prev.facilities.filter((f) => f.id !== id),
-    }));
-    showToast('Facility deleted.', 'info');
-  };
-
-  const reorderFacilities = (newFacilities) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      facilities: newFacilities,
-    }));
-    showToast('Facilities order updated.');
-  };
-
-  // Achievers CRUD
-  const addAchiever = (achiever) => {
-    const currentAchievers = data.achievers || [];
-    const maxOrder = currentAchievers.reduce((max, a) => Math.max(max, a.order || 0), 0);
-    const newAchiever = {
-      ...achiever,
-      id: `ach-${Date.now()}`,
-      order: maxOrder + 1,
-    };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achievers: [...(prev.achievers || []), newAchiever],
-    }));
-    showToast('Achiever record added.');
-  };
-
-  const updateAchiever = (id, updated) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achievers: prev.achievers.map((a) => (a.id === id ? { ...a, ...updated } : a)),
-    }));
-    showToast('Achiever record updated.');
-  };
-
-  const deleteAchiever = (id) => {
-    updateDataAndSave((prev) => {
-      const remaining = (prev.achievers || []).filter((a) => a.id !== id);
-      const reindexed = remaining.map((a, idx) => ({
-        ...a,
-        order: idx + 1,
-      }));
-      return {
-        ...prev,
-        achievers: reindexed,
-      };
+    const result = next.catch(error => {
+      showToast(error.message || 'Unable to save changes. Please try again.', 'error');
+      return false;
     });
-    showToast('Achiever deleted.', 'info');
+    pendingWrites.current = result;
+    return result;
   };
 
-  const reorderAchievers = (newAchieversList) => {
-    const updated = newAchieversList.map((a, idx) => ({
-      ...a,
-      order: idx + 1,
-    }));
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achievers: updated,
-    }));
-    showToast('Achievers display order saved permanently!', 'success');
+  const saveSection = async (section, content) => {
+    requireAdmin();
+    const row = await updateCloudSection(section, content, revisions.current[section]);
+    revisions.current[section] = row.revision;
+    setCurrentData(previous => ({ ...previous, [section]: row.content }));
+  };
+  const patchSection = (section, fields, message) =>
+    write(() => saveSection(section, { ...dataRef.current[section], ...fields }), message);
+  const editList = (section, updater, message) =>
+    write(() => saveSection(section, updater(dataRef.current[section] || [])), message);
+
+  const updateSettings = fields => patchSection('settings', fields, 'School settings saved successfully.');
+  const updateHomepage = fields => patchSection('homepage', fields, 'Homepage content updated successfully.');
+  const updateLeadership = fields => patchSection('leadership', fields, 'Leadership messages updated successfully.');
+  const updateAbout = fields => patchSection('about', fields, 'About school details updated.');
+  const updateAcademics = fields => patchSection('academics', fields, 'Academic information updated.');
+  const updateAdmissions = fields => patchSection('admissions', fields, 'Admission information updated.');
+
+  const addFacility = facility => editList('facilities', items => [...items, { ...facility, id: newId('fac') }], 'New facility added.');
+  const updateFacility = (id, updated) => editList('facilities', items => items.map(item => item.id === id ? { ...item, ...updated, id } : item), 'Facility updated.');
+  const deleteFacility = id => editList('facilities', items => items.filter(item => item.id !== id), 'Facility deleted.');
+  const reorderFacilities = list => editList('facilities', items => reorderById(items, list), 'Facilities order updated.');
+
+  const addAchiever = record => editList('achievers', items => reindex([...items, { ...record, id: newId('ach') }]), 'Achiever record added.');
+  const updateAchiever = (id, updated) => editList('achievers', items => items.map(item => item.id === id ? { ...item, ...updated, id } : item), 'Achiever record updated.');
+  const deleteAchiever = id => editList('achievers', items => reindex(items.filter(item => item.id !== id)), 'Achiever deleted.');
+  const reorderAchievers = list => editList('achievers', items => reindex(reorderById(items, list)), 'Achievers display order saved.');
+  const toggleAchieverHome = id => editList('achievers', items => items.map(item => item.id === id ? { ...item, showOnHome: !item.showOnHome } : item), 'Homepage display updated.');
+
+  // Poster files are uploaded to Supabase Storage; ordered metadata is saved
+  // in the database. Its CHECK constraint enforces the maximum of four too.
+  const achieversPosters = reindex([...(data.achieversPosters || [])].sort((a, b) => (a.order || 0) - (b.order || 0))).slice(0, MAX_ACHIEVERS_POSTERS);
+  const removeUnusedPoster = async url => {
+    if (!url || JSON.stringify(dataRef.current).includes(url)) return;
+    try { await removeCloudImage(url); } catch { showToast('Poster saved, but the old image could not be removed from cloud storage.', 'info'); }
   };
 
-  const toggleAchieverHome = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achievers: prev.achievers.map((a) => (a.id === id ? { ...a, showOnHome: !a.showOnHome } : a)),
-    }));
-    showToast('Homepage display toggled.');
-  };
-
-  // Achievers Posters CRUD (Max 4, stored in IndexedDB with metadata in localStorage)
-  const addAchieversPosters = async (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return { added: 0, error: null };
-
-    const current = Array.isArray(data.achieversPosters) ? data.achieversPosters : [];
-    const remaining = MAX_ACHIEVERS_POSTERS - current.length;
-
-    if (remaining <= 0) {
-      const msg = `Maximum limit reached. You can upload up to ${MAX_ACHIEVERS_POSTERS} posters.`;
-      showToast(msg, 'error');
-      return { added: 0, error: msg };
-    }
-
-    const validFiles = [];
-    const invalidNames = [];
-    for (const file of files) {
-      if (isValidPosterFile(file)) {
-        validFiles.push(file);
-      } else {
-        invalidNames.push(file.name);
-      }
-    }
-
-    if (invalidNames.length > 0 && validFiles.length === 0) {
-      const msg = 'Unsupported file format. Please upload JPG, JPEG, PNG, or WEBP images only.';
-      showToast(msg, 'error');
-      return { added: 0, error: msg };
-    }
-
-    const filesToUpload = validFiles.slice(0, remaining);
-    const skippedCount = validFiles.length - filesToUpload.length;
-
-    const newEntries = [];
-    const newUrlMap = {};
-    const uploadDateLabel = new Date().toLocaleDateString('en-US', {
-      month: 'short',
-      year: 'numeric',
-    });
-
-    try {
-      for (let i = 0; i < filesToUpload.length; i += 1) {
-        const file = filesToUpload[i];
-        const dataUrl = await fileToDataUrl(file);
-        const uid = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
-        const id = `poster-${uid}`;
-        const imageId = `achievers_poster_${uid}`;
-        await saveImageToDB(imageId, dataUrl, {
-          name: file.name,
-          type: file.type,
-          kind: 'achievers_poster',
+  const addAchieversPosters = list => write(async () => {
+    const current = dataRef.current.achieversPosters || [];
+    const files = Array.from(list || []);
+    const valid = files.filter(isValidPosterFile);
+    if (!valid.length) throw new Error('Select JPG, JPEG, PNG or WEBP images up to 10 MB.');
+    const available = MAX_ACHIEVERS_POSTERS - current.length;
+    if (available < 1) throw new Error('Maximum four posters allowed.');
+    const selected = valid.slice(0, available);
+    const entries = [];
+    for (const file of selected) {
+        const image = await uploadCloudImage(file, 'achievers-posters');
+        entries.push({
+          id: newId('poster'), image, imageId: '', fileName: file.name,
+          title: '', description: '', academicYear: '',
+          uploadDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
         });
-        newUrlMap[imageId] = dataUrl;
-        fetchedPosterIdsRef.current.add(imageId);
-        newEntries.push({
-          id,
-          imageId,
-          image: '',
-          fileName: file.name,
-          title: '',
-          description: '',
-          academicYear: '',
-          uploadDate: uploadDateLabel,
-          order: current.length + i + 1,
-        });
-      }
-
-      setPosterImageUrls((prev) => ({ ...prev, ...newUrlMap }));
-
-      let finalCount = current.length;
-      updateDataAndSave((prev) => {
-        const existing = Array.isArray(prev.achieversPosters) ? prev.achieversPosters : [];
-        const allowed = Math.max(0, MAX_ACHIEVERS_POSTERS - existing.length);
-        const combined = [...existing, ...newEntries.slice(0, allowed)]
-          .slice(0, MAX_ACHIEVERS_POSTERS)
-          .map((p, idx) => ({ ...p, order: idx + 1 }));
-        finalCount = combined.length;
-        return {
-          ...prev,
-          achieversPosters: combined,
-        };
-      });
-
-      if (invalidNames.length > 0 || skippedCount > 0) {
-        const notes = [];
-        if (invalidNames.length > 0) {
-          notes.push(`${invalidNames.length} unsupported file(s) skipped (JPG, JPEG, PNG, WEBP only)`);
-        }
-        if (skippedCount > 0) {
-          notes.push(`${skippedCount} file(s) skipped (maximum ${MAX_ACHIEVERS_POSTERS} posters allowed)`);
-        }
-        showToast(
-          `${newEntries.length} poster(s) uploaded (${finalCount}/${MAX_ACHIEVERS_POSTERS}). ${notes.join('; ')}.`,
-          'info'
-        );
-      } else {
-        showToast(
-          `${newEntries.length} poster${newEntries.length === 1 ? '' : 's'} uploaded (${finalCount}/${MAX_ACHIEVERS_POSTERS}).`,
-          'success'
-        );
-      }
-
-      return { added: newEntries.length, error: null };
-    } catch (err) {
-      console.error('Poster upload failed:', err);
-      showToast('Failed to upload poster image. Please try again.', 'error');
-      return { added: 0, error: err.message };
     }
-  };
+    await saveSection('achieversPosters', reindex([...current, ...entries]));
+    const skipped = files.length - selected.length;
+    showToast(entries.length + ' poster(s) uploaded (' + (current.length + entries.length) + '/4).' +
+      (skipped ? ' ' + skipped + ' file(s) skipped due to format, size or count.' : ''), skipped ? 'info' : 'success');
+  });
 
-  const replaceAchieversPosterImage = async (id, file) => {
-    if (!isValidPosterFile(file)) {
-      const msg = 'Unsupported file format. Please upload a JPG, JPEG, PNG, or WEBP image.';
-      showToast(msg, 'error');
-      return { success: false, error: msg };
-    }
+  const replaceAchieversPosterImage = (id, file) => write(async () => {
+    if (!isValidPosterFile(file)) throw new Error('Select a JPG, JPEG, PNG or WEBP image up to 10 MB.');
+    const posters = dataRef.current.achieversPosters || [];
+    const previous = posters.find(item => item.id === id);
+    if (!previous) throw new Error('Poster not found.');
+    const image = await uploadCloudImage(file, 'achievers-posters');
+    await saveSection('achieversPosters', posters.map(item => item.id === id ? {
+      ...item, image, imageId: '', fileName: file.name,
+      uploadDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+    } : item));
+    await removeUnusedPoster(previous.image);
+  }, 'Poster image replaced successfully.');
 
-    const existingPoster = (data.achieversPosters || []).find((p) => p.id === id);
-    if (!existingPoster) return { success: false, error: 'Poster not found.' };
+  const updateAchieversPosterDetails = (id, fields) => editList('achieversPosters', items => items.map(item => item.id === id ? {
+    ...item, title: fields.title ?? item.title, description: fields.description ?? item.description, academicYear: fields.academicYear ?? item.academicYear,
+  } : item), 'Poster details saved.');
+  const deleteAchieversPoster = id => write(async () => {
+    const posters = dataRef.current.achieversPosters || [];
+    const previous = posters.find(item => item.id === id);
+    await saveSection('achieversPosters', reindex(posters.filter(item => item.id !== id)));
+    await removeUnusedPoster(previous?.image);
+  }, 'Poster deleted.');
+  const reorderAchieversPosters = list => editList('achieversPosters', items => reindex(reorderById(items, list)), 'Poster display order saved.');
 
-    const oldImageId = existingPoster.imageId;
+  const addNewsEvent = item => write(async () => {
+    const created = await createCloudNews({ ...item, id: newId('event'), status: item.status || 'published' });
+    setCurrentData(previous => ({ ...previous, newsAndEvents: [created, ...(previous.newsAndEvents || [])] }));
+  }, 'News & event created.');
+  const updateNewsEvent = (id, fields) => write(async () => {
+    const existing = dataRef.current.newsAndEvents.find(item => item.id === id);
+    if (!existing) throw new Error('News item not found.');
+    const updated = await updateCloudNews({ ...existing, ...fields, id });
+    setCurrentData(previous => ({ ...previous, newsAndEvents: previous.newsAndEvents.map(item => item.id === id ? updated : item) }));
+  }, 'News & event updated.');
+  const deleteNewsEvent = id => write(async () => {
+    await deleteCloudNews(id);
+    setCurrentData(previous => ({ ...previous, newsAndEvents: previous.newsAndEvents.filter(item => item.id !== id) }));
+  }, 'News item deleted.');
 
+  const addGalleryItem = item => editList('gallery', items => [{ ...item, id: newId('gal'), images: item.images || [] }, ...items], 'Gallery album created.');
+  const updateGalleryItem = (id, fields) => editList('gallery', items => items.map(item => item.id === id ? { ...item, ...fields, id } : item), 'Gallery album updated.');
+  const deleteGalleryItem = id => editList('gallery', items => items.filter(item => item.id !== id), 'Gallery album deleted.');
+
+  const changeStatus = (kind, id, status) => write(async () => {
+    const updated = await setInboxStatus(kind, id, status);
+    if (adminRef.current) setCurrentData(previous => ({ ...previous, [kind]: previous[kind].map(item => item.id === id ? updated : item) }));
+  }, 'Status updated.');
+  const removeInbox = (kind, id) => write(async () => {
+    await deleteInboxRecord(kind, id);
+    if (adminRef.current) setCurrentData(previous => ({ ...previous, [kind]: previous[kind].filter(item => item.id !== id) }));
+  }, 'Record removed.');
+  const updateAdmissionStatus = (id, status) => changeStatus('admissionEnquiries', id, status);
+  const deleteAdmissionEnquiry = id => removeInbox('admissionEnquiries', id);
+  const updateContactStatus = (id, status) => changeStatus('contactMessages', id, status);
+  const deleteContactMessage = id => removeInbox('contactMessages', id);
+
+  // Success is shown only after the server confirms a validated inbox insert.
+  // Public callers never receive or fetch private inbox rows.
+  const sendEnquiry = async (kind, form, honeypot) => {
     try {
-      const dataUrl = await fileToDataUrl(file);
-      const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const newImageId = `achievers_poster_${uid}`;
-      const uploadDateLabel = new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        year: 'numeric',
-      });
-
-      await saveImageToDB(newImageId, dataUrl, {
-        name: file.name,
-        type: file.type,
-        kind: 'achievers_poster',
-      });
-
-      fetchedPosterIdsRef.current.add(newImageId);
-      if (oldImageId) fetchedPosterIdsRef.current.delete(oldImageId);
-      setPosterImageUrls((prev) => {
-        const next = { ...prev, [newImageId]: dataUrl };
-        if (oldImageId) delete next[oldImageId];
-        return next;
-      });
-
-      updateDataAndSave((prev) => ({
-        ...prev,
-        achieversPosters: (prev.achieversPosters || []).map((p) =>
-          p.id === id
-            ? {
-                ...p,
-                imageId: newImageId,
-                image: '',
-                fileName: file.name,
-                uploadDate: uploadDateLabel,
-              }
-            : p
-        ),
-      }));
-
-      if (oldImageId) {
-        await deleteImageFromDB(oldImageId);
-      }
-
-      showToast('Poster image replaced successfully.', 'success');
-      return { success: true };
-    } catch (err) {
-      console.error('Failed to replace poster:', err);
-      showToast('Failed to replace poster image. Please try again.', 'error');
-      return { success: false, error: err.message };
+      await submitCloudEnquiry(kind, form, honeypot);
+      showToast(kind === 'admission' ? 'Admission enquiry submitted successfully.' : 'Message sent successfully.');
+      if (adminRef.current) refreshCloud();
+      return true;
+    } catch (error) {
+      showToast(error.message || 'Unable to submit. Please contact the school office.', 'error');
+      return false;
     }
   };
+  const submitAdmissionEnquiry = (form, honeypot) => sendEnquiry('admission', form, honeypot);
+  const submitContactMessage = (form, honeypot) => sendEnquiry('contact', form, honeypot);
 
-  const updateAchieversPosterDetails = (id, details) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achieversPosters: (prev.achieversPosters || []).map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              title: details.title !== undefined ? details.title : p.title,
-              description: details.description !== undefined ? details.description : p.description,
-              academicYear: details.academicYear !== undefined ? details.academicYear : p.academicYear,
-            }
-          : p
-      ),
-    }));
-    showToast('Poster details saved successfully.', 'success');
+  const uploadImageFile = async (file, tag) => {
+    requireAdmin();
+    return uploadCloudImage(file, tag);
   };
-
-  const deleteAchieversPoster = async (id) => {
-    const existingPoster = (data.achieversPosters || []).find((p) => p.id === id);
-    const oldImageId = existingPoster?.imageId;
-
-    updateDataAndSave((prev) => {
-      const remaining = (prev.achieversPosters || []).filter((p) => p.id !== id);
-      const reindexed = remaining.map((p, idx) => ({ ...p, order: idx + 1 }));
-      return {
-        ...prev,
-        achieversPosters: reindexed,
-        achieversPoster: reindexed.length === 0 ? { title: '', description: '', image: '', academicYear: '' } : prev.achieversPoster,
-      };
-    });
-
-    if (oldImageId) {
-      fetchedPosterIdsRef.current.delete(oldImageId);
-      setPosterImageUrls((prev) => {
-        const next = { ...prev };
-        delete next[oldImageId];
-        return next;
-      });
-      await deleteImageFromDB(oldImageId);
+  const handleExportBackup = () => write(() => exportCloudBackup(dataRef.current), 'Cloud backup downloaded.');
+  const handleImportBackup = jsonString => write(async () => {
+    await restoreCloudBackup(jsonString);
+    const snapshot = await readCloudSchool(true);
+    if (adminRef.current) {
+      revisions.current = snapshot.revisions;
+      setCurrentData(snapshot.data);
     }
-
-    showToast('Poster deleted successfully.', 'info');
-  };
-
-  const reorderAchieversPosters = (newOrderedList) => {
-    const reindexed = newOrderedList
-      .slice(0, MAX_ACHIEVERS_POSTERS)
-      .map((p, idx) => ({
-        id: p.id,
-        imageId: p.imageId || '',
-        image: p.imageId ? '' : (p.image || ''),
-        fileName: p.fileName || '',
-        title: p.title || '',
-        description: p.description || '',
-        academicYear: p.academicYear || '',
-        uploadDate: p.uploadDate || '',
-        order: idx + 1,
-      }));
-    updateDataAndSave((prev) => ({
-      ...prev,
-      achieversPosters: reindexed,
-    }));
-    showToast('Poster display order saved.', 'success');
-  };
-
-  // News and Events CRUD
-  const addNewsEvent = (item) => {
-    const newItem = {
-      ...item,
-      id: `event-${Date.now()}`,
-      status: item.status || 'published',
-      images: item.images || [],
-    };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      newsAndEvents: [newItem, ...(prev.newsAndEvents || [])],
-    }));
-    showToast('News & Event created successfully.');
-  };
-
-  const updateNewsEvent = (id, updated) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      newsAndEvents: prev.newsAndEvents.map((e) => (e.id === id ? { ...e, ...updated } : e)),
-    }));
-    showToast('News & Event updated.');
-  };
-
-  const deleteNewsEvent = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      newsAndEvents: prev.newsAndEvents.filter((e) => e.id !== id),
-    }));
-    showToast('Event deleted.', 'info');
-  };
-
-  // Gallery CRUD
-  const addGalleryItem = (item) => {
-    const newItem = {
-      ...item,
-      id: `gal-${Date.now()}`,
-      images: item.images || [],
-    };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      gallery: [newItem, ...(prev.gallery || [])],
-    }));
-    showToast('Gallery album created.');
-  };
-
-  const updateGalleryItem = (id, updated) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      gallery: prev.gallery.map((g) => (g.id === id ? { ...g, ...updated } : g)),
-    }));
-    showToast('Gallery album updated.');
-  };
-
-  const deleteGalleryItem = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      gallery: prev.gallery.filter((g) => g.id !== id),
-    }));
-    showToast('Gallery album deleted.', 'info');
-  };
-
-  // Admissions Enquiry
-  const submitAdmissionEnquiry = (enquiryForm) => {
-    const newEnquiry = {
-      ...enquiryForm,
-      id: `enq-${Date.now()}`,
-      submissionDate: new Date().toISOString().slice(0, 10),
-      status: 'New',
-    };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      admissionEnquiries: [newEnquiry, ...(prev.admissionEnquiries || [])],
-    }));
-    showToast('Enquiry recorded on this device. Please contact the school office to confirm.');
-    return newEnquiry;
-  };
-
-  const updateAdmissionStatus = (id, status) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      admissionEnquiries: prev.admissionEnquiries.map((e) => (e.id === id ? { ...e, status } : e)),
-    }));
-    showToast(`Enquiry status updated to ${status}.`);
-  };
-
-  const deleteAdmissionEnquiry = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      admissionEnquiries: prev.admissionEnquiries.filter((e) => e.id !== id),
-    }));
-    showToast('Enquiry removed.', 'info');
-  };
-
-  // Contact Messages
-  const submitContactMessage = (msgForm) => {
-    const newMessage = {
-      ...msgForm,
-      id: `msg-${Date.now()}`,
-      submissionDate: new Date().toISOString().slice(0, 10),
-      status: 'New',
-    };
-    updateDataAndSave((prev) => ({
-      ...prev,
-      contactMessages: [newMessage, ...(prev.contactMessages || [])],
-    }));
-    showToast('Message saved on this device. Please call or email the school office for direct assistance.');
-    return newMessage;
-  };
-
-  const updateContactStatus = (id, status) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      contactMessages: prev.contactMessages.map((m) => (m.id === id ? { ...m, status } : m)),
-    }));
-    showToast(`Message status updated to ${status}.`);
-  };
-
-  const deleteContactMessage = (id) => {
-    updateDataAndSave((prev) => ({
-      ...prev,
-      contactMessages: prev.contactMessages.filter((m) => m.id !== id),
-    }));
-    showToast('Message removed.', 'info');
-  };
-
-  // Upload image helper with IndexedDB caching
-  const uploadImageFile = async (file, tag = 'img') => {
-    try {
-      const dataUrl = await fileToDataUrl(file);
-      const imgId = `${tag}_${Date.now()}`;
-      await saveImageToDB(imgId, dataUrl, { name: file.name, type: file.type });
-      return dataUrl;
-    } catch (err) {
-      console.error('Image upload failed:', err);
-      showToast('Image processing failed.', 'error');
-      throw err;
+  }, 'Website content restored. Live inboxes were preserved.');
+  const handleResetData = () => write(async () => {
+    const defaults = defaultPublicData();
+    await replaceCloudContent(selectContent(defaults), defaults.newsAndEvents);
+    const snapshot = await readCloudSchool(true);
+    if (adminRef.current) {
+      revisions.current = snapshot.revisions;
+      setCurrentData(snapshot.data);
     }
-  };
+  }, 'Website content reset. Live inboxes were preserved.');
 
-  // Backup & Restore
-  const handleExportBackup = async () => {
-    const res = await exportFullBackup();
-    if (res.success) {
-      showToast('Backup downloaded successfully.');
-    } else {
-      showToast('Backup export failed: ' + res.error, 'error');
-    }
-  };
-
-  const handleImportBackup = async (jsonString) => {
-    const res = await importFullBackup(jsonString);
-    if (res.success) {
-      fetchedPosterIdsRef.current.clear();
-      setPosterImageUrls({});
-      setData(res.schoolData);
-      showToast('Backup restored successfully!', 'success');
-    } else {
-      showToast('Restore failed: ' + res.error, 'error');
-    }
-  };
-
-  const handleResetData = async () => {
-    const res = await resetSchoolData();
-    if (res.success) {
-      fetchedPosterIdsRef.current.clear();
-      setPosterImageUrls({});
-      setData(loadSchoolData());
-      showToast('Website reset to default data.', 'info');
-    } else {
-      showToast('Reset failed.', 'error');
-    }
+  const visibleData = isAdminAuthenticated ? data : {
+    ...data, admissionEnquiries: [], contactMessages: [],
+    newsAndEvents: (data.newsAndEvents || []).filter(item => item.status === 'published'),
   };
 
   return (
-    <SchoolContext.Provider
-      value={{
-        data,
-        toast,
-        showToast,
-        isAdminAuthenticated,
-        adminLogin,
-        adminLogout,
-        updateAdminCredentials,
-        updateSettings,
-        updateHomepage,
-        updateLeadership,
-        updateAbout,
-        updateAcademics,
-        addFacility,
-        updateFacility,
-        deleteFacility,
-        reorderFacilities,
-        addAchiever,
-        updateAchiever,
-        deleteAchiever,
-        reorderAchievers,
-        toggleAchieverHome,
-        achieversPosters,
-        addAchieversPosters,
-        replaceAchieversPosterImage,
-        updateAchieversPosterDetails,
-        deleteAchieversPoster,
-        reorderAchieversPosters,
-        addNewsEvent,
-        updateNewsEvent,
-        deleteNewsEvent,
-        addGalleryItem,
-        updateGalleryItem,
-        deleteGalleryItem,
-        submitAdmissionEnquiry,
-        updateAdmissionStatus,
-        deleteAdmissionEnquiry,
-        submitContactMessage,
-        updateContactStatus,
-        deleteContactMessage,
-        uploadImageFile,
-        handleExportBackup,
-        handleImportBackup,
-        handleResetData,
-      }}
-    >
+    <SchoolContext.Provider value={{
+      data: visibleData, toast, showToast, ...auth, cloudStatus, cloudError, adminCloudReady, refreshCloud,
+      updateSettings, updateHomepage, updateLeadership, updateAbout, updateAcademics, updateAdmissions,
+      addFacility, updateFacility, deleteFacility, reorderFacilities,
+      addAchiever, updateAchiever, deleteAchiever, reorderAchievers, toggleAchieverHome,
+      achieversPosters, addAchieversPosters, replaceAchieversPosterImage, updateAchieversPosterDetails, deleteAchieversPoster, reorderAchieversPosters,
+      addNewsEvent, updateNewsEvent, deleteNewsEvent, addGalleryItem, updateGalleryItem, deleteGalleryItem,
+      submitAdmissionEnquiry, updateAdmissionStatus, deleteAdmissionEnquiry,
+      submitContactMessage, updateContactStatus, deleteContactMessage,
+      uploadImageFile, handleExportBackup, handleImportBackup, handleResetData,
+    }}>
       {children}
     </SchoolContext.Provider>
   );
@@ -742,8 +298,6 @@ export const SchoolProvider = ({ children }) => {
 
 export const useSchool = () => {
   const context = useContext(SchoolContext);
-  if (!context) {
-    throw new Error('useSchool must be used within a SchoolProvider');
-  }
+  if (!context) throw new Error('useSchool must be used within a SchoolProvider');
   return context;
 };

@@ -20,6 +20,7 @@ export const FacilitiesMgmt = () => {
   const facilities = data.facilities || [];
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
@@ -48,16 +49,20 @@ export const FacilitiesMgmt = () => {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form.title.trim()) return;
 
-    if (editingId) {
-      updateFacility(editingId, form);
-    } else {
-      addFacility(form);
+    setSaving(true);
+    try {
+      const saved = editingId
+      ? await updateFacility(editingId, form)
+      : await addFacility(form);
+      if (saved) setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const handleMove = (index, direction) => {
@@ -204,9 +209,10 @@ export const FacilitiesMgmt = () => {
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow transition"
             >
-              {editingId ? 'Save Facility' : 'Create Facility'}
+              {saving ? 'Saving…' : editingId ? 'Save Facility' : 'Create Facility'}
             </button>
           </div>
         </form>

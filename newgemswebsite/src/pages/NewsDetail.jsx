@@ -18,7 +18,7 @@ export const NewsDetail = () => {
   const { data, showToast } = useSchool();
   const newsList = data.newsAndEvents || [];
 
-  const event = newsList.find((item) => item.id === id);
+  const event = newsList.find((item) => item.id === id && item.status === 'published');
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);

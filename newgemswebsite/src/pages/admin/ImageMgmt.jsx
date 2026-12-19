@@ -9,39 +9,34 @@ import { MAX_ACHIEVERS_POSTERS } from '../../services/storage';
 import { ImageUploader } from '../../components/admin/ImageUploader';
 
 export const ImageMgmt = () => {
-  const { data, achieversPosters, updateSettings, updateHomepage, updateLeadership, showToast } = useSchool();
+  const { data, achieversPosters, updateSettings, updateHomepage, updateLeadership } = useSchool();
 
   const handleUpdateLogo = (url) => {
     updateSettings({ logo: url });
-    showToast('School logo updated site-wide!');
   };
 
   const handleUpdateHeroBg = (url) => {
     updateHomepage({
       hero: { ...data.homepage.hero, bgImage: url },
     });
-    showToast('Hero background photo updated!');
   };
 
   const handleUpdateIntroPhoto = (url) => {
     updateHomepage({
       intro: { ...data.homepage.intro, photo: url },
     });
-    showToast('Campus intro photo updated!');
   };
 
   const handleUpdatePrincipalPhoto = (url) => {
     updateLeadership({
       principal: { ...data.leadership.principal, photo: url },
     });
-    showToast('Principal photograph updated!');
   };
 
   const handleUpdateHeadmasterPhoto = (url) => {
     updateLeadership({
       headmaster: { ...data.leadership.headmaster, photo: url },
     });
-    showToast('Headmaster photograph updated!');
   };
 
   return (

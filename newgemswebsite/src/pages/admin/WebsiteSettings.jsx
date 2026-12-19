@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { Save, RefreshCw, KeyRound, Globe, Phone, Mail, MapPin } from 'lucide-react';
+import { Save, KeyRound, Globe, Phone } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { ImageUploader } from '../../components/admin/ImageUploader';
 
 export const WebsiteSettings = () => {
-  const { data, updateSettings, updateAdminCredentials, showToast } = useSchool();
+  const { data, adminEmail, updateSettings, updateAdminCredentials, showToast } = useSchool();
   const [form, setForm] = useState({ ...data.settings });
 
-  // Admin credentials state
-  const [authForm, setAuthForm] = useState({
-    username: data.adminAuth?.username || 'admin',
-    password: data.adminAuth?.password || 'admin',
-  });
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -34,9 +32,23 @@ export const WebsiteSettings = () => {
     updateSettings(form);
   };
 
-  const handleUpdateAuth = (e) => {
+  const handleUpdateAuth = async (e) => {
     e.preventDefault();
-    updateAdminCredentials(authForm.username, authForm.password);
+    if (updatingPassword) return;
+    if (newPassword !== confirmPassword) {
+      showToast('Passwords do not match.', 'error');
+      return;
+    }
+    setUpdatingPassword(true);
+    try {
+      const success = await updateAdminCredentials(newPassword);
+      if (success) {
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+    } finally {
+      setUpdatingPassword(false);
+    }
   };
 
   return (
@@ -257,38 +269,44 @@ export const WebsiteSettings = () => {
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
         <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-amber-600" />
-          <span>Update Admin Portal Login Credentials</span>
+          <span>Update Admin Portal Password</span>
         </h3>
 
+        <p className="text-xs text-slate-600">
+          Signed in as <strong>{adminEmail}</strong>. Additional administrator accounts are managed in Supabase Authentication.
+        </p>
         <form onSubmit={handleUpdateAuth} className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Admin Username</label>
-            <input
-              type="text"
-              required
-              value={authForm.username}
-              onChange={(e) => setAuthForm((prev) => ({ ...prev, username: e.target.value }))}
-              className="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-            />
-          </div>
-
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
             <input
-              type="text"
+              type="password"
+              autoComplete="new-password"
               required
-              value={authForm.password}
-              onChange={(e) => setAuthForm((prev) => ({ ...prev, password: e.target.value }))}
-              className="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
+              minLength={12}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
-
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password</label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={12}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
           <div className="sm:col-span-2 flex justify-end">
             <button
               type="submit"
-              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow transition"
+              disabled={updatingPassword}
+              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow transition disabled:opacity-60"
             >
-              Update Credentials
+              {updatingPassword ? 'Updating…' : 'Update Password'}
             </button>
           </div>
         </form>

@@ -31,6 +31,7 @@ export const AchieversMgmt = () => {
   const [dragOverId, setDragOverId] = useState(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
@@ -129,9 +130,8 @@ export const AchieversMgmt = () => {
   };
 
   // Save Order handler
-  const handleSaveOrder = () => {
-    reorderAchievers(items);
-    setHasChanges(false);
+  const handleSaveOrder = async () => {
+    if (await reorderAchievers(items)) setHasChanges(false);
   };
 
   // Add / Edit Modal handlers
@@ -157,16 +157,20 @@ export const AchieversMgmt = () => {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form.name.trim()) return;
 
-    if (editingId) {
-      updateAchiever(editingId, form);
-    } else {
-      addAchiever(form);
+    setSaving(true);
+    try {
+      const saved = editingId
+      ? await updateAchiever(editingId, form)
+      : await addAchiever(form);
+      if (saved) setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   // Filter for search
@@ -531,9 +535,10 @@ export const AchieversMgmt = () => {
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow transition"
             >
-              {editingId ? 'Save Achiever' : 'Register Achiever'}
+              {saving ? 'Saving…' : editingId ? 'Save Achiever' : 'Register Achiever'}
             </button>
           </div>
         </form>

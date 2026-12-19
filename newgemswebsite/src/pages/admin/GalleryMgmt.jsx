@@ -19,6 +19,7 @@ export const GalleryMgmt = () => {
   const albums = data.gallery || [];
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
@@ -80,16 +81,20 @@ export const GalleryMgmt = () => {
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form.title.trim()) return;
 
-    if (editingId) {
-      updateGalleryItem(editingId, form);
-    } else {
-      addGalleryItem(form);
+    setSaving(true);
+    try {
+      const saved = editingId
+      ? await updateGalleryItem(editingId, form)
+      : await addGalleryItem(form);
+      if (saved) setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const categories = ['Campus', 'Cultural', 'Sports', 'Academics', 'Pre-Primary', 'Trips', 'Science Fair'];
@@ -276,9 +281,10 @@ export const GalleryMgmt = () => {
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs rounded-xl shadow transition"
             >
-              {editingId ? 'Save Album' : 'Create Album'}
+              {saving ? 'Saving…' : editingId ? 'Save Album' : 'Create Album'}
             </button>
           </div>
         </form>

@@ -32,6 +32,8 @@ export const Admissions = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
   const [activeFaq, setActiveFaq] = useState(null);
 
   const handleChange = (e) => {
@@ -39,25 +41,33 @@ export const Admissions = () => {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!form.parentName || !form.studentName || !form.phone || !form.applyingClass) {
       showToast('Please fill all mandatory fields.', 'error');
       return;
     }
-    submitAdmissionEnquiry(form);
-    setSubmitted(true);
-    setForm({
-      parentName: '',
-      studentName: '',
-      dob: '',
-      applyingClass: 'Nursery',
-      phone: '',
-      email: '',
-      address: '',
-      prevSchool: '',
-      message: '',
-    });
+    setSubmitting(true);
+    try {
+      const success = await submitAdmissionEnquiry(form, honeypot);
+      if (!success) return;
+      setSubmitted(true);
+      setHoneypot('');
+      setForm({
+        parentName: '',
+        studentName: '',
+        dob: '',
+        applyingClass: 'Nursery',
+        phone: '',
+        email: '',
+        address: '',
+        prevSchool: '',
+        message: '',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const classOptions = [
@@ -236,9 +246,9 @@ export const Admissions = () => {
                   <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
                     <CheckCircle2 className="w-10 h-10" />
                   </div>
-                  <h3 className="text-2xl font-black text-slate-900">Enquiry Recorded</h3>
+                  <h3 className="text-2xl font-black text-slate-900">Enquiry Received</h3>
                   <p className="text-sm text-slate-600 max-w-md mx-auto">
-                    Thank you for your interest in Gowtham English Medium High School. Your enquiry details have been recorded on this device. To confirm your application or schedule a campus visit, please contact our admissions office at{' '}
+                    Thank you for your interest in Gowtham English Medium High School. Your enquiry has been received by the school. To confirm your application or schedule a campus visit, please contact our admissions office at{' '}
                     <strong>{settings.phone}</strong>
                     {settings.admissionEmail || settings.email ? (
                       <>
@@ -255,6 +265,11 @@ export const Admissions = () => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
+                    <label htmlFor="enquiry-website">Leave this field empty</label>
+                    <input id="enquiry-website" name="website" type="text" autoComplete="off" tabIndex={-1}
+                      value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -263,6 +278,7 @@ export const Admissions = () => {
                       <input
                         type="text"
                         name="parentName"
+                        maxLength={150}
                         required
                         value={form.parentName}
                         onChange={handleChange}
@@ -278,6 +294,7 @@ export const Admissions = () => {
                       <input
                         type="text"
                         name="studentName"
+                        maxLength={150}
                         required
                         value={form.studentName}
                         onChange={handleChange}
@@ -328,6 +345,7 @@ export const Admissions = () => {
                       <input
                         type="tel"
                         name="phone"
+                        maxLength={30}
                         required
                         value={form.phone}
                         onChange={handleChange}
@@ -343,6 +361,7 @@ export const Admissions = () => {
                       <input
                         type="email"
                         name="email"
+                        maxLength={254}
                         value={form.email}
                         onChange={handleChange}
                         placeholder="parent@example.com"
@@ -359,6 +378,7 @@ export const Admissions = () => {
                       <input
                         type="text"
                         name="address"
+                        maxLength={1000}
                         value={form.address}
                         onChange={handleChange}
                         placeholder="e.g. Mylavaram / G.Konduru"
@@ -373,6 +393,7 @@ export const Admissions = () => {
                       <input
                         type="text"
                         name="prevSchool"
+                        maxLength={250}
                         value={form.prevSchool}
                         onChange={handleChange}
                         placeholder="Previous School Name"
@@ -387,6 +408,7 @@ export const Admissions = () => {
                     </label>
                     <textarea
                       name="message"
+                      maxLength={4000}
                       rows={3}
                       value={form.message}
                       onChange={handleChange}
@@ -395,12 +417,14 @@ export const Admissions = () => {
                     />
                   </div>
 
+                  <p className="text-xs text-slate-500">Only share information needed for your enquiry. The school office will use these details to respond.</p>
                   <button
                     type="submit"
+                    disabled={submitting}
                     className="w-full py-3.5 px-6 bg-sky-600 hover:bg-sky-700 text-white font-black text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2 transform active:scale-95"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Submit Admission Enquiry</span>
+                    <span>{submitting ? 'Submitting…' : 'Submit Admission Enquiry'}</span>
                   </button>
                 </form>
               )}

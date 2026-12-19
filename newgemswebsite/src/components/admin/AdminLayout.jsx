@@ -1,16 +1,47 @@
 import React, { useState } from 'react';
 import { Navigate, Outlet, Link, useLocation } from 'react-router-dom';
-import { Menu, ExternalLink, ShieldCheck, User } from 'lucide-react';
+import { Menu, ExternalLink } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { AdminSidebar } from './AdminSidebar';
 
 export const AdminLayout = () => {
-  const { isAdminAuthenticated, data } = useSchool();
+  const { isAdminAuthenticated, authLoading, cloudStatus, cloudError, adminCloudReady, refreshCloud, adminLogout } = useSchool();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-100">
+        <p role="status" className="text-sm font-semibold text-slate-600">Verifying administrator access…</p>
+      </div>
+    );
+  }
+
   if (!isAdminAuthenticated) {
     return <Navigate to="/admin/login" replace state={{ from: location }} />;
+  }
+
+  if (cloudStatus === 'error') {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-100 p-5">
+        <div className="max-w-lg rounded-2xl bg-white border border-slate-200 p-6 space-y-4 text-center">
+          <h2 className="font-bold text-slate-900">Unable to load website content</h2>
+          <p role="alert" className="text-sm text-slate-600">{cloudError}</p>
+          <div className="flex justify-center gap-3">
+            <button onClick={refreshCloud} className="rounded-lg bg-sky-700 px-4 py-2 text-sm text-white">Retry</button>
+            <button onClick={adminLogout} className="rounded-lg bg-slate-100 px-4 py-2 text-sm">Sign out</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (cloudStatus !== 'ready' || !adminCloudReady) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-100">
+        <p role="status" className="text-sm font-semibold text-slate-600">Loading website data from Supabase…</p>
+      </div>
+    );
   }
 
   return (
@@ -36,6 +67,9 @@ export const AdminLayout = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <button onClick={() => {
+              if (window.confirm('Reload website data? Unsaved form edits will be lost.')) refreshCloud();
+            }} className="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200">Refresh data</button>
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition"

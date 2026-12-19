@@ -8,7 +8,7 @@ export const ImageUploader = ({
   label = 'Select Image',
   tag = 'upload',
   aspectRatio = 'aspect-video',
-  recommended = 'JPG, PNG or WebP',
+  recommended = 'JPG, PNG or WebP (up to 10 MB)',
 }) => {
   const { uploadImageFile, showToast } = useSchool();
   const [isUploading, setIsUploading] = useState(false);
@@ -31,7 +31,7 @@ export const ImageUploader = ({
       showToast('Image uploaded successfully.', 'success');
     } catch (err) {
       console.error(err);
-      showToast('Error processing file upload.', 'error');
+      showToast(err.message || 'Error processing file upload.', 'error');
     } finally {
       setIsUploading(false);
     }
@@ -106,7 +106,7 @@ export const ImageUploader = ({
           <label className="flex-1 w-full border-2 border-dashed border-slate-200 hover:border-sky-400 rounded-2xl p-4 cursor-pointer text-center bg-slate-50 hover:bg-sky-50/50 transition flex flex-col items-center justify-center">
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleFileChange}
               disabled={isUploading}
               className="hidden"

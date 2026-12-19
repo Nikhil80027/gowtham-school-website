@@ -452,7 +452,7 @@ export const AchieversPosterMgmt = () => {
                   {isUploading ? 'Uploading poster(s)...' : 'Upload Single or Multiple Posters'}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Drag and drop image files here, or browse from your device. Supported formats: JPG, JPEG, PNG, WEBP.
+                  Drag and drop image files here, or browse from your device. Supported formats: JPG, JPEG, PNG, WEBP (up to 10 MB each).
                 </p>
                 <p className="text-xs font-bold text-sky-700">
                   {remaining} {remaining === 1 ? 'slot' : 'slots'} remaining out of {MAX_ACHIEVERS_POSTERS}

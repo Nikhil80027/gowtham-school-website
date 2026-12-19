@@ -22,6 +22,7 @@ export const NewsMgmt = () => {
   const newsList = data.newsAndEvents || [];
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
@@ -89,16 +90,20 @@ export const NewsMgmt = () => {
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!form.title.trim()) return;
 
-    if (editingId) {
-      updateNewsEvent(editingId, form);
-    } else {
-      addNewsEvent(form);
+    setSaving(true);
+    try {
+      const saved = editingId
+      ? await updateNewsEvent(editingId, form)
+      : await addNewsEvent(form);
+      if (saved) setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const toggleStatus = (item) => {
@@ -338,9 +343,10 @@ export const NewsMgmt = () => {
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow transition"
             >
-              {editingId ? 'Save Event' : 'Publish Event'}
+              {saving ? 'Saving…' : editingId ? 'Save Event' : 'Publish Event'}
             </button>
           </div>
         </form>

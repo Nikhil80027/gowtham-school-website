@@ -487,77 +487,8 @@ export const DEFAULT_SCHOOL_DATA = {
     ]
   },
 
-  admissionEnquiries: [
-    {
-      id: "enq-101",
-      parentName: "M. Ramesh Babu",
-      studentName: "M. Harsha Vardhan",
-      dob: "2018-05-12",
-      applyingClass: "Class 3",
-      phone: "+91 98480 12345",
-      email: "ramesh.babu@gmail.com",
-      address: "Near Sivalayam, Mylavaram",
-      prevSchool: "Little Angels English Medium School",
-      message: "Looking for admission with school bus facility from G.Konduru route.",
-      submissionDate: "2026-02-18",
-      status: "New"
-    },
-    {
-      id: "enq-102",
-      parentName: "K. Sujatha",
-      studentName: "K. Deepthi",
-      dob: "2021-08-20",
-      applyingClass: "LKG",
-      phone: "+91 94901 88776",
-      email: "sujatha.k@outlook.com",
-      address: "RTC Colony, Mylavaram",
-      prevSchool: "None (Direct Admission)",
-      message: "Please let us know about the pre-primary activity kits and timing.",
-      submissionDate: "2026-02-22",
-      status: "Under Review"
-    },
-    {
-      id: "enq-103",
-      parentName: "V. Srinivasa Rao",
-      studentName: "V. Karthik",
-      dob: "2012-11-04",
-      applyingClass: "Class 8",
-      phone: "+91 91234 56789",
-      email: "srinivas.v@yahoo.com",
-      address: "Main Bazaar, Mylavaram",
-      prevSchool: "Z.P. High School",
-      message: "Enquiring about IIT Foundation batch and hostel/day-scholar options.",
-      submissionDate: "2026-02-25",
-      status: "Confirmed"
-    }
-  ],
-
-  contactMessages: [
-    {
-      id: "msg-101",
-      name: "S. Anjaneyulu",
-      email: "anjaneyulu.s@gmail.com",
-      phone: "+91 99887 76655",
-      subject: "Annual Day Invitation & Alumni Meet",
-      message: "I am a former 2012 SSC batch student. Would love to contribute to the alumni scholarship fund for deserving high schoolers.",
-      submissionDate: "2026-02-20",
-      status: "New"
-    },
-    {
-      id: "msg-102",
-      name: "Lakshmi Narayana",
-      email: "lnarayana@rediffmail.com",
-      phone: "+91 98492 33445",
-      subject: "Bus Route Availability to Velvadam",
-      message: "Could you please confirm if the school transport covers Velvadam village for primary students?",
-      submissionDate: "2026-02-24",
-      status: "Reviewed"
-    }
-  ],
-
-  adminAuth: {
-    username: "admin",
-    // default demo password
-    password: "admin"
-  }
+  // Do not bundle sample student/parent names, dates of birth, numbers,
+  // contact messages or login credentials into a public frontend.
+  admissionEnquiries: [],
+  contactMessages: []
 };

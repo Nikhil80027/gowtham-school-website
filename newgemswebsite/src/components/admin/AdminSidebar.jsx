@@ -55,8 +55,8 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
     { name: 'Backup & Restore', path: '/admin/backup', icon: <Database className="w-4 h-4" /> },
   ];
 
-  const handleLogout = () => {
-    adminLogout();
+  const handleLogout = async () => {
+    await adminLogout();
     navigate('/admin/login');
   };
 

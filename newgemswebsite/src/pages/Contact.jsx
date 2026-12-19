@@ -23,27 +23,37 @@ export const Contact = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!form.name || !form.email || !form.message) {
       showToast('Please fill in your name, email and message.', 'error');
       return;
     }
-    submitContactMessage(form);
-    setSubmitted(true);
-    setForm({
-      name: '',
-      email: '',
-      phone: '',
-      subject: '',
-      message: '',
-    });
+    setSubmitting(true);
+    try {
+      const success = await submitContactMessage(form, honeypot);
+      if (!success) return;
+      setSubmitted(true);
+      setHoneypot('');
+      setForm({
+        name: '',
+        email: '',
+        phone: '',
+        subject: '',
+        message: '',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -122,9 +132,9 @@ export const Contact = () => {
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
-                <h4 className="text-xl font-bold text-slate-900">Message Saved</h4>
+                <h4 className="text-xl font-bold text-slate-900">Message Received</h4>
                 <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
-                  Your message has been saved on this device. For direct assistance or urgent queries, please contact our school office at{' '}
+                  Your message has been received by the school. For direct assistance or urgent queries, please contact our school office at{' '}
                   <strong>{settings.phone}</strong>
                   {settings.email ? (
                     <>
@@ -141,6 +151,11 @@ export const Contact = () => {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
+                  <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
+                    <label htmlFor="enquiry-website">Leave this field empty</label>
+                    <input id="enquiry-website" name="website" type="text" autoComplete="off" tabIndex={-1}
+                      value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                  </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -149,6 +164,7 @@ export const Contact = () => {
                     <input
                       type="text"
                       name="name"
+                      maxLength={150}
                       required
                       value={form.name}
                       onChange={handleChange}
@@ -164,6 +180,7 @@ export const Contact = () => {
                     <input
                       type="email"
                       name="email"
+                      maxLength={254}
                       required
                       value={form.email}
                       onChange={handleChange}
@@ -181,6 +198,7 @@ export const Contact = () => {
                     <input
                       type="tel"
                       name="phone"
+                      maxLength={30}
                       value={form.phone}
                       onChange={handleChange}
                       placeholder="+91 99887 76655"
@@ -195,6 +213,7 @@ export const Contact = () => {
                     <input
                       type="text"
                       name="subject"
+                      maxLength={250}
                       value={form.subject}
                       onChange={handleChange}
                       placeholder="e.g. Transport Query or Fee enquiry"
@@ -209,6 +228,7 @@ export const Contact = () => {
                   </label>
                   <textarea
                     name="message"
+                    maxLength={4000}
                     required
                     rows={4}
                     value={form.message}
@@ -218,12 +238,14 @@ export const Contact = () => {
                   />
                 </div>
 
+                <p className="text-xs text-slate-500">Only share information needed for your enquiry. The school office will use these details to respond.</p>
                 <button
                   type="submit"
+                  disabled={submitting}
                   className="w-full py-3.5 px-6 bg-slate-900 hover:bg-sky-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Submit Message</span>
+                  <span>{submitting ? 'Submitting…' : 'Submit Message'}</span>
                 </button>
               </form>
             )}

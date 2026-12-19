@@ -278,9 +278,11 @@ export const AdmissionsMgmt = () => {
               <span className="text-slate-500">Current Status:</span>
               <select
                 value={selectedEnquiry.status}
-                onChange={(e) => {
-                  updateAdmissionStatus(selectedEnquiry.id, e.target.value);
-                  setSelectedEnquiry((prev) => ({ ...prev, status: e.target.value }));
+                onChange={async (e) => {
+                  const status = e.target.value;
+                  if (await updateAdmissionStatus(selectedEnquiry.id, status)) {
+                    setSelectedEnquiry((prev) => prev ? { ...prev, status } : prev);
+                  }
                 }}
                 className="text-xs font-bold py-1 px-3 rounded-lg border border-slate-200"
               >

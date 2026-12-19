@@ -20,6 +20,7 @@ export const BackupRestore = () => {
   const handleFileImport = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!window.confirm('Restore website content and images from this backup? Current published content will be replaced. Live inboxes will be preserved.')) { e.target.value = ''; return; }
 
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -42,7 +43,7 @@ export const BackupRestore = () => {
       <div>
         <h2 className="text-2xl font-black text-slate-900 tracking-tight">Data Backup & Restore Center</h2>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Export your complete website configuration and uploaded images to a portable JSON backup file, restore previous states, or reset to factory defaults.
+          Export your complete website configuration and uploaded images to a portable JSON backup file, restore website content, or reset the public website to defaults. Live inboxes and admin accounts are not overwritten.
         </p>
       </div>
 
@@ -52,7 +53,7 @@ export const BackupRestore = () => {
         <div className="text-xs text-sky-900 leading-relaxed space-y-1">
           <p className="font-bold">Backup Recommendation:</p>
           <p>
-            Export a backup regularly to keep a safe copy of your website content and uploaded media, or to transfer your configuration to another computer.
+            Export a backup regularly to keep a safe copy of your website content and uploaded media. Backups also contain private inbox records for reference; keep them confidential.
           </p>
         </div>
       </div>
@@ -87,7 +88,7 @@ export const BackupRestore = () => {
             </div>
             <h3 className="text-lg font-bold text-slate-900">2. Restore from File</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Select an exported backup file from your computer to restore your website text, enquiries, posters, and image library.
+              Select an exported backup file from your computer to restore website text, posters, news and referenced images. Live enquiries and admin accounts are preserved.
             </p>
           </div>
 
@@ -132,7 +133,7 @@ export const BackupRestore = () => {
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={handleResetData}
         title="Reset All Data to Default?"
-        message="This will overwrite any custom changes and restore the default school records, news, posters, and facilities. Download a backup first if you wish to preserve your work."
+        message="This will replace public website content with the original defaults and clear uploaded poster references. Live enquiries and admin accounts will be preserved. Download a backup first."
         confirmText="Confirm Reset"
         isDestructive={true}
       />
