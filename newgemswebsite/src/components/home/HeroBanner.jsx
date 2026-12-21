@@ -42,7 +42,7 @@ export const HeroBanner = () => {
         {/* 2-line Subtitle / Introduction */}
         <p className="text-base sm:text-lg lg:text-xl text-slate-200 font-normal leading-relaxed mb-10 max-w-2xl drop-shadow">
           {hero.subtitle ||
-            'Empowering students with holistic education, scientific temperament, strong cultural values, and modern 21st-century skills.'}
+            'Inspiring students through quality education, creative thinking, moral values, and practical learning to become confident and responsible individuals.'}
         </p>
 
         {/* Action Buttons */}

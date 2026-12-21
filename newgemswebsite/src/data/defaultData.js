@@ -24,7 +24,7 @@ export const DEFAULT_SCHOOL_DATA = {
   homepage: {
     hero: {
       title: "Nurturing Young Minds For A Brighter Tomorrow",
-      subtitle: "Empowering students with holistic education, scientific temperament, strong cultural values, and modern 21st-century skills.",
+      subtitle: "Inspiring students through quality education, creative thinking, moral values, and practical learning to become confident and responsible individuals.",
       bgImage: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1920&q=80",
       ctaPrimaryText: "Apply for Admission 2026-27",
       ctaPrimaryLink: "/admissions",
