@@ -56,8 +56,8 @@ export const About = () => {
               </p>
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-sky-50 border border-sky-100">
-                  <h4 className="font-extrabold text-2xl text-sky-700">1998</h4>
-                  <p className="text-xs text-slate-600 font-medium mt-1">Year Established</p>
+                  <h4 className="font-extrabold text-2xl text-sky-700">2006–2007</h4>
+                  <p className="text-xs text-slate-600 font-medium mt-1">Academic Year Established</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100">
                   <h4 className="font-extrabold text-2xl text-amber-700">100%</h4>
@@ -97,12 +97,7 @@ export const About = () => {
               {about.history}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-slate-100 text-center">
-              <div className="p-4 rounded-2xl bg-slate-50">
-                <span className="text-xs font-bold text-slate-400 block uppercase">1998 – 2005</span>
-                <h4 className="font-bold text-slate-900 text-sm mt-1">Foundational Roots</h4>
-                <p className="text-xs text-slate-500 mt-1">Inception with 120 primary pupils in Mylavaram town.</p>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6 border-t border-slate-100 text-center">
               <div className="p-4 rounded-2xl bg-slate-50">
                 <span className="text-xs font-bold text-slate-400 block uppercase">2006 – 2018</span>
                 <h4 className="font-bold text-slate-900 text-sm mt-1">STEM Expansion</h4>

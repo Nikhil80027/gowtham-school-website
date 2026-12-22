@@ -3,13 +3,13 @@ export const DEFAULT_SCHOOL_DATA = {
   settings: {
     schoolName: "Gowtham English Medium High School",
     tagline: "SRAMAYE JAYATHE – EXCELLENCE THROUGH HARD WORK & CHARACTER",
-    affiliation: "Recognized by Govt. of Andhra Pradesh | Reg. No: AP/EDS/1998",
-    establishedYear: "1998",
+    affiliation: "Recognized by Govt. of Andhra Pradesh ",
+    establishedYear: "2006–2007",
     logo: "/logo.jpg",
     email: "info@gowthamschool.edu.in",
     admissionEmail: "admissions@gowthamschool.edu.in",
-    phone: "+91 866 287 4521",
-    altPhone: "+91 944 012 3456",
+    phone: "+91 7036685269",
+    altPhone: "+91 000000000",
     address: "Main Road, Near Bus Complex, Mylavaram - 521230, NTR District, Andhra Pradesh, India",
     workingHours: "Monday to Saturday: 8:30 AM – 4:45 PM (Sundays Closed)",
     socialLinks: {
@@ -34,7 +34,7 @@ export const DEFAULT_SCHOOL_DATA = {
     intro: {
       badge: "Welcome to Gowtham High School",
       title: "Building Leaders, Thinkers, and Lifelong Achievers",
-      description: "Established in 1998, Gowtham English Medium High School in Mylavaram has stood as a beacon of academic excellence, discipline, and character building. We believe that true education extends far beyond textbooks—fostering curiosity, ethical leadership, sportsmanship, and technological proficiency.",
+      description: "Established in the academic year 2006–2007, Gowtham English Medium High School in Mylavaram has stood as a beacon of academic excellence, discipline, and character building. We believe that true education extends far beyond textbooks—fostering curiosity, ethical leadership, sportsmanship, and technological proficiency.",
       points: [
         "Consistent 100% first-class pass record in SSC Board examinations.",
         "Experiential STEM curriculum, state-of-the-art labs, and interactive smart boards.",
@@ -42,20 +42,20 @@ export const DEFAULT_SCHOOL_DATA = {
         "Safe, serene, green campus with CCTV surveillance and GPS-tracked buses."
       ],
       photo: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1000&q=80",
-      experienceYears: "28+ Years of Excellence"
+      experienceYears: "20+ Years of Excellence"
     },
     stats: [
       { id: "stat-1", number: "1,450+", title: "Total Student Strength", description: "From Nursery to Grade 10", icon: "Users" },
       { id: "stat-2", number: "65+", title: "Experienced Faculty", description: "Dedicated & trained educators", icon: "GraduationCap" },
       { id: "stat-3", number: "594/600", title: "Highest Academic Score", description: "Top state ranking in SSC", icon: "Trophy" },
       { id: "stat-4", number: "100%", title: "Pass Percentage", description: "Consistent 15-year record", icon: "Award" },
-      { id: "stat-5", number: "28+", title: "Years of Excellence", description: "Nurturing generations since 1998", icon: "Sparkles" }
+      { id: "stat-5", number: "20+", title: "Years of Excellence", description: "Serving the Mylavaram community", icon: "Sparkles" }
     ],
     ctaBanner: {
       badge: "Admissions Open for 2026-2027",
       heading: "Give Your Child The Foundation They Deserve",
       description: "Limited seats available from Nursery to Class 10. Visit our campus or apply online today to secure your child's seat in an inspiring learning environment.",
-      phone: "+91 866 287 4521",
+      phone: "+91 7036685269",
       buttonText: "Begin Admission Process"
     }
   },
@@ -80,7 +80,7 @@ export const DEFAULT_SCHOOL_DATA = {
   },
 
   about: {
-    history: "Founded in the year 1998 in the vibrant educational town of Mylavaram, Gowtham English Medium High School started with a visionary mission: to bring world-class English medium schooling within reach of every aspiring family in the region. Over nearly three decades, our campus has expanded into an advanced learning complex with modern science laboratories, digital smart classrooms, a vast central library, and vibrant cultural auditoriums.",
+    history: "Established in the academic year 2006–2007 in the vibrant educational town of Mylavaram, Gowtham English Medium High School started with a visionary mission: to bring world-class English medium schooling within reach of every aspiring family in the region. Since 2006, our campus has expanded into an advanced learning complex with modern science laboratories, digital smart classrooms, a vast central library, and vibrant cultural auditoriums.",
     vision: "To be recognized as a premier educational institution cultivating intellectually sharp, morally upright, and globally competitive citizens rooted in traditional values of integrity and hard work.",
     mission: "To provide holistic, experiential, and learner-centric education utilizing state-of-the-art pedagogical techniques, fostering creativity, discipline, and emotional intelligence in an inclusive environment.",
     philosophy: "We subscribe to the principle 'Sramayeva Jayathe' (victory belongs to hard work). We believe intelligence is not fixed; through deliberate effort, encouraging mentorship, and structured guidance, every student can achieve their highest potential.",

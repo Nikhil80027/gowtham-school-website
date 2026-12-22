@@ -71,7 +71,7 @@ export const Footer = () => {
 
             <p className="text-xs leading-relaxed text-slate-400">
               Nurturing enlightened, disciplined, and resilient young minds through value-oriented,
-              comprehensive English medium education since 1998.
+              comprehensive English medium education since 2006.
             </p>
 
             <div className="pt-2">
