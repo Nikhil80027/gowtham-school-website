@@ -6,7 +6,8 @@ import {
   Clock,
   Send,
   CheckCircle2,
-  Building2
+  Building2,
+  Navigation
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 
@@ -263,7 +264,7 @@ export const Contact = () => {
               <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-inner">
                 <iframe
                   title="Gowtham English Medium High School Location"
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15291.688320491873!2d80.6277!3d16.7621!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a35e40e00000001%3A0x1!2sMylavaram%2C%20Andhra%20Pradesh%20521230!5e0!3m2!1sen!2sin!4v1680000000000!5m2!1sen!2sin"
+                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3820.2602579169525!2d80.63489037461393!3d16.76372242047294!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a35dcc8d89d9dd7%3A0x233d801cbc1e193e!2sGowtham%20High%20School!5e0!3m2!1sen!2sin!4v1797922686145!5m2!1sen!2sin"
                   width="100%"
                   height="100%"
                   style={{ border: 0 }}
@@ -277,6 +278,16 @@ export const Contact = () => {
               <div className="mt-4 p-3 bg-sky-50/70 rounded-xl border border-sky-100 text-xs text-sky-900">
                 <strong>Directions:</strong> Located on the Main Road in close proximity to the Mylavaram RTC Bus Complex. Easy auto and bus connectivity from Vijayawada and Ibrahimpatnam.
               </div>
+              <a
+                href="https://www.google.com/maps/dir/?api=1&destination=Gowtham%20High%20School%2C%20Mylavaram%2C%20Andhra%20Pradesh%2C%20India"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get directions to Gowtham English Medium High School in Google Maps"
+                className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2"
+              >
+                <Navigation className="w-4 h-4" aria-hidden="true" />
+                <span>Get Directions</span>
+              </a>
             </div>
           </div>
         </div>
