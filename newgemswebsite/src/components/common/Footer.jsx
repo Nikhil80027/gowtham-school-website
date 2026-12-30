@@ -226,6 +226,14 @@ export const Footer = () => {
                 <Clock className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
                 <span className="leading-relaxed text-slate-400">{settings.workingHours}</span>
               </div>
+              <div className="pt-5">
+                <p className="text-[11px] italic font-light text-slate-400">
+                 Developed &amp; Designed by
+                </p>
+                <p className="text-xs font-light text-slate-300">
+                    <a href="https://www.linkedin.com/in/sreepathinikhil/" target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:text-sky-300 transition">Sreepathi Nikhil</a>
+                </p>
+                 </div>
             </div>
           </div>
         </div>
