@@ -7,9 +7,12 @@ import {
   EyeOff,
   ShieldAlert,
   ArrowRight,
-  KeyRound
+  KeyRound,
+  RefreshCw
 } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
+
+const generateCaptcha = () => String(Math.floor(100000 + Math.random() * 900000));
 
 export const AdminLogin = () => {
   const { adminLogin, isAdminAuthenticated, authLoading, adminLogout, data } = useSchool();
@@ -20,11 +23,31 @@ export const AdminLogin = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [captcha, setCaptcha] = useState(generateCaptcha);
+  const [captchaInput, setCaptchaInput] = useState('');
+
+  const refreshCaptcha = () => {
+    setCaptcha(generateCaptcha());
+    setCaptchaInput('');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     if (submitting || authLoading) return;
     setError('');
+
+    if (!/^\d{6}$/.test(captchaInput)) {
+      setError(captchaInput ? 'CAPTCHA must contain exactly six digits.' : 'Please enter the six-digit CAPTCHA code.');
+      refreshCaptcha();
+      return;
+    }
+
+    if (captchaInput !== captcha) {
+      setError('CAPTCHA code is incorrect. A new code has been generated.');
+      refreshCaptcha();
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await adminLogin(email, password);
@@ -33,6 +56,7 @@ export const AdminLogin = () => {
         navigate('/admin', { replace: true });
       } else {
         setError(res.error || 'Authentication failed. Please verify credentials.');
+        refreshCaptcha();
       }
     } finally {
       setSubmitting(false);
@@ -142,6 +166,60 @@ export const AdminLogin = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="admin-captcha">
+                CAPTCHA
+              </label>
+              <div className="flex items-center gap-3 mb-2">
+                <div
+                  aria-label={`CAPTCHA code: ${captcha.split('').join(' ')}`}
+                  className="relative flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-center"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 opacity-40"
+                    style={{
+                      backgroundImage: 'repeating-linear-gradient(165deg, transparent 0, transparent 8px, #94a3b8 9px, transparent 10px)',
+                    }}
+                  />
+                  <span className="relative select-none font-mono text-lg font-black tracking-[0.45em] text-slate-800">
+                    {captcha}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={refreshCaptcha}
+                  aria-label="Generate a new CAPTCHA code"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+              <input
+                id="admin-captcha"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                required
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={captchaInput}
+                onInvalid={(e) => {
+                  e.preventDefault();
+                  setError(e.currentTarget.validity.valueMissing
+                    ? 'Please enter the six-digit CAPTCHA code.'
+                    : 'CAPTCHA must contain exactly six digits.');
+                  refreshCaptcha();
+                }}
+                onChange={(e) => {
+                  setCaptchaInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  setError('');
+                }}
+                placeholder="Enter the six-digit code"
+                className="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium tracking-widest"
+              />
             </div>
 
             <button
